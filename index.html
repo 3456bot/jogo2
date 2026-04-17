@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Mini Watch Dogs - Menu</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #111; color: white; font-family: Arial; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let gameState = 'menu';
+let difficulty = 'medio';
+let speedMultiplier = 1;
+
+let mode = null;
+let currentEnemy = null;
+let bar = 0;
+let speed = 6;
+
+let player = { x: 100, y: 100, size: 30, hp: 100, maxHp: 100 };
+let enemies = [];
+
+function startGame(){
+  enemies = [];
+  for (let i = 0; i < 5; i++) {
+    enemies.push({ x: Math.random()*canvas.width, y: Math.random()*canvas.height, size:30, hp:50, maxHp:50 });
+  }
+
+  if(difficulty==='facil') speedMultiplier = 0.5;
+  if(difficulty==='medio') speedMultiplier = 1;
+  if(difficulty==='dificil') speedMultiplier = 1.25;
+
+  gameState = 'game';
+}
+
+let keys = {};
+document.addEventListener('keydown', e => keys[e.key] = true);
+document.addEventListener('keyup', e => keys[e.key] = false);
+
+function movePlayer(){
+  if(mode || gameState!=='game') return;
+  if(keys['w']) player.y-=5*speedMultiplier;
+  if(keys['s']) player.y+=5*speedMultiplier;
+  if(keys['a']) player.x-=5*speedMultiplier;
+  if(keys['d']) player.x+=5*speedMultiplier;
+}
+
+function checkCollision(a,b){
+  return a.x < b.x + b.size && a.x + a.size > b.x && a.y < b.y + b.size && a.y + a.size > b.y;
+}
+
+function drawHP(x,y,hp,maxHp){
+  ctx.fillStyle='red'; ctx.fillRect(x,y,40,5);
+  ctx.fillStyle='lime'; ctx.fillRect(x,y,40*(hp/maxHp),5);
+}
+
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.lineTo(x+w-r,y);
+  ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);
+  ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h);
+  ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r);
+  ctx.quadraticCurveTo(x,y,x+r,y);
+  ctx.fill();
+}
+
+canvas.addEventListener('click', (e)=>{
+  if(gameState==='menu'){
+    let x = e.clientX;
+    let y = e.clientY;
+
+    if(y>200 && y<240) difficulty='facil';
+    if(y>260 && y<300) difficulty='medio';
+    if(y>320 && y<360) difficulty='dificil';
+
+    if(y>400 && y<450) startGame();
+    return;
+  }
+
+  if(mode){
+    if(mode==='fight'){
+      let damage = Math.max(0, 20 - Math.abs(bar-100)/5);
+      currentEnemy.hp -= damage;
+      if(currentEnemy.hp<=0) enemies.splice(enemies.indexOf(currentEnemy),1);
+      else player.hp -= 10;
+    }
+
+    if(mode==='hack'){
+      if(bar>80 && bar<120){
+        currentEnemy.hp=0;
+        enemies.splice(enemies.indexOf(currentEnemy),1);
+      } else {
+        player.hp -= 15;
+      }
+    }
+
+    mode=null;
+    return;
+  }
+
+  enemies.forEach(e=>{
+    if(checkCollision(player,e)){
+      let choice = prompt('1 = Hack | 2 = Fight');
+      currentEnemy = e;
+      bar=0;
+      speed=6*speedMultiplier;
+      if(choice=='1') mode='hack';
+      if(choice=='2') mode='fight';
+    }
+  });
+});
+
+function drawMenu(){
+  ctx.fillStyle='white';
+  ctx.font='30px Arial';
+  ctx.fillText('Mini Watch Dogs', canvas.width/2-120, 100);
+
+  ctx.font='20px Arial';
+  ctx.fillText('Dificuldade:', canvas.width/2-80, 180);
+
+  ctx.fillText('Fácil', canvas.width/2-40, 220);
+  ctx.fillText('Médio', canvas.width/2-40, 280);
+  ctx.fillText('Difícil', canvas.width/2-40, 340);
+
+  ctx.fillText('Clique aqui para jogar', canvas.width/2-120, 420);
+
+  ctx.fillText('Selecionado: '+difficulty, canvas.width/2-100, 480);
+}
+
+function drawBar(){
+  if(!mode) return;
+
+  bar += speed;
+  if(bar>200 || bar<0) speed*=-1;
+
+  ctx.fillStyle='white';
+  ctx.fillRect(canvas.width/2-100, canvas.height-100, 200, 20);
+
+  ctx.fillStyle='green';
+  ctx.fillRect(canvas.width/2-20, canvas.height-100, 40, 20);
+
+  ctx.fillStyle='yellow';
+  ctx.fillRect(canvas.width/2-100 + bar, canvas.height-100, 5, 20);
+
+  ctx.fillStyle='white';
+  ctx.fillText(mode==='fight'?'ATAQUE!':'HACKEIE!', canvas.width/2-40, canvas.height-110);
+}
+
+function drawGame(){
+  ctx.fillStyle='blue';
+  roundRect(player.x,player.y,player.size,player.size,8);
+  drawHP(player.x,player.y-10,player.hp,player.maxHp);
+
+  enemies.forEach(e=>{
+    ctx.fillStyle='red';
+    roundRect(e.x,e.y,e.size,e.size,8);
+    drawHP(e.x,e.y-10,e.hp,e.maxHp);
+  });
+
+  drawBar();
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  if(gameState==='menu') drawMenu();
+  if(gameState==='game') drawGame();
+}
+
+function update(){
+  movePlayer();
+  draw();
+  requestAnimationFrame(update);
+}
+
+update();
+</script>
+</body>
+</html>
